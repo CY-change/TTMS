@@ -3,15 +3,25 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>TTMS - 电影院综合管理系统</title>
+  <title>TTMS - 智能影院综合管理系统</title>
   <link rel="icon" type="image/svg+xml" href="/vite.svg" />
-  <!-- 同步应用主题，防止页面加载闪烁 -->
+  <!-- 同步应用主题，防止页面加载闪烁（默认暗色模式） -->
   <script>
     (function() {
       var theme = localStorage.getItem('ttms-theme');
       if (theme !== 'light' && theme !== 'dark') {
-        // No saved preference — follow system
-        theme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+        theme = 'dark';
+      }
+      document.documentElement.setAttribute('data-theme', theme);
+    })();
+  </script>
+  <!-- 同步应用主题，防止页面加载闪烁（默认暗色模式） -->
+  <script>
+    (function() {
+      var theme = localStorage.getItem('ttms-theme');
+      if (theme !== 'light' && theme !== 'dark') {
+        // No saved preference — default to dark (cinema mode)
+        theme = 'dark';
       }
       document.documentElement.setAttribute('data-theme', theme);
     })();

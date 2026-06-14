@@ -1,6 +1,5 @@
 <template>
   <div class="home-page">
-    <NavBar />
 
     <!-- ===== 电影轮播 Hero Carousel ===== -->
     <section class="carousel" v-if="hotMovies.length > 0">
@@ -20,7 +19,7 @@
           <div class="carousel-gradient"></div>
           <div class="carousel-content">
             <span class="carousel-badge">热映推荐</span>
-            <h1 class="carousel-title">{{ movie.name || movie.movieName }}</h1>
+            <h1 class="carousel-title font-display">{{ movie.name || movie.movieName }}</h1>
             <div class="carousel-meta">
               <span class="carousel-rating" v-if="movie.rating">
                 <el-icon :size="16"><StarFilled /></el-icon>
@@ -96,6 +95,52 @@
       <div class="hero-overlay"></div>
     </section>
 
+    <!-- ===== 卖品套餐 ===== -->
+    <section class="combo-section" v-if="combos.length > 0">
+      <div class="main-content">
+        <div class="section-header">
+          <div class="section-title-group">
+            <h2 class="section-title">
+              <el-icon :size="24" color="var(--color-accent)"><ShoppingBag /></el-icon>
+              超值套餐
+            </h2>
+            <span class="section-count">{{ combos.length }}款套餐可选</span>
+          </div>
+        </div>
+        <div class="combo-scroll">
+          <div class="combo-card" v-for="combo in combos" :key="combo.id">
+            <div class="combo-img-box">
+              <img
+                :src="combo.imageUrl || defaultComboImg"
+                :alt="combo.name"
+                class="combo-img"
+                @error="(e) => e.target.src = defaultComboImg"
+              />
+              <div class="combo-badge" v-if="combo.originalPrice && combo.originalPrice > combo.price">
+                省¥{{ (combo.originalPrice - combo.price).toFixed(0) }}
+              </div>
+            </div>
+            <div class="combo-body">
+              <h4 class="combo-name">{{ combo.name }}</h4>
+              <p class="combo-desc" v-if="combo.description">{{ combo.description }}</p>
+              <p class="combo-items" v-if="combo.snacks && combo.snacks.length">
+                <template v-for="(sn, idx) in combo.snacks" :key="sn.id">
+                  {{ sn.name }}<span v-if="idx < combo.snacks.length - 1"> + </span>
+                </template>
+              </p>
+              <div class="combo-footer">
+                <span class="combo-price">
+                  <em>¥{{ combo.price }}</em>
+                  <s v-if="combo.originalPrice && combo.originalPrice > combo.price">¥{{ combo.originalPrice }}</s>
+                </span>
+                <el-button size="small" type="danger" round @click.stop="buyCombo(combo)">购买</el-button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <!-- ===== 正在热映 ===== -->
     <div class="main-content">
       <div class="section-header">
@@ -147,9 +192,29 @@
       </div>
     </div>
 
+    <!-- 套餐购买 Dialog -->
+    <el-dialog v-model="comboDialogVisible" title="确认购买" width="400px" :close-on-click-modal="false" center>
+      <div class="combo-buy-content" v-if="buyingCombo">
+        <div class="combo-buy-name">{{ buyingCombo.name }}</div>
+        <div class="combo-buy-items" v-if="buyingCombo.snacks && buyingCombo.snacks.length">
+          <span v-for="sn in buyingCombo.snacks" :key="sn.id" class="combo-buy-tag">{{ sn.name }}</span>
+        </div>
+        <div class="combo-buy-price">
+          <span class="combo-buy-label">应付金额</span>
+          <em>¥{{ buyingCombo.price }}</em>
+        </div>
+      </div>
+      <template #footer>
+        <el-button @click="comboDialogVisible = false">取消</el-button>
+        <el-button type="danger" :loading="comboBuying" @click="confirmBuyCombo">
+          确认支付 ¥{{ buyingCombo?.price }}
+        </el-button>
+      </template>
+    </el-dialog>
+
     <!-- Footer -->
     <footer class="home-footer">
-      <p>TTMS Cinema Management System &copy; 2024</p>
+      <p>TTMS 智能影院综合管理系统 &copy; 2024</p>
     </footer>
   </div>
 </template>
@@ -158,8 +223,9 @@
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { getMovieList, searchMovies, getHotMovies } from '@/api/movie'
-import { Search, VideoCameraFilled, StarFilled, ArrowLeft, ArrowRight } from '@element-plus/icons-vue'
-import NavBar from '@/components/NavBar.vue'
+import { getPublicCombos, orderCombo } from '@/api/snack'
+import { ElMessage } from 'element-plus'
+import { Search, VideoCameraFilled, StarFilled, ArrowLeft, ArrowRight, ShoppingBag } from '@element-plus/icons-vue'
 import MovieCard from '@/components/MovieCard.vue'
 
 const route = useRoute()
@@ -167,11 +233,22 @@ const router = useRouter()
 
 const movies = ref([])
 const hotMovies = ref([])
+const combos = ref([])
+const buyingCombo = ref(null)
+const comboDialogVisible = ref(false)
+const comboBuying = ref(false)
 const loading = ref(true)
 const searchKeyword = ref('')
 const sortBy = ref('default')
 const currentIndex = ref(0)
 let autoTimer = null
+
+const defaultComboImg = 'data:image/svg+xml,' + encodeURIComponent(`
+<svg xmlns="http://www.w3.org/2000/svg" width="200" height="140" viewBox="0 0 200 140">
+  <rect fill="#1a1a2e" width="200" height="140"/>
+  <text fill="#7a8096" font-family="Arial" font-size="12" text-anchor="middle" x="100" y="75">套餐图片</text>
+</svg>
+`)
 
 const filteredMovies = computed(() => {
   let list = [...movies.value]
@@ -267,8 +344,38 @@ watch(route, (to) => {
   }
 })
 
+async function fetchCombos() {
+  try {
+    const res = await getPublicCombos()
+    combos.value = res.data || []
+  } catch {
+    combos.value = []
+  }
+}
+
+function buyCombo(combo) {
+  buyingCombo.value = combo
+  comboDialogVisible.value = true
+}
+
+async function confirmBuyCombo() {
+  if (!buyingCombo.value) return
+  comboBuying.value = true
+  try {
+    await orderCombo(buyingCombo.value.id)
+    ElMessage({ message: '购买成功！请至前台取餐', type: 'success', duration: 800 })
+    comboDialogVisible.value = false
+    buyingCombo.value = null
+  } catch (err) {
+    ElMessage({ message: err?.response?.data?.message || '购买失败', type: 'error', duration: 800 })
+  } finally {
+    comboBuying.value = false
+  }
+}
+
 onMounted(() => {
   fetchHotMovies()
+  fetchCombos()
   if (route.query.keyword) {
     searchKeyword.value = route.query.keyword
     fetchMovies(route.query.keyword)
@@ -616,6 +723,187 @@ onUnmounted(() => {
   grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
   gap: 20px;
   margin-top: 24px;
+}
+
+/* ===== Combo Section ===== */
+.combo-section {
+  background: var(--bg-primary);
+  border-top: 1px solid var(--border-light);
+  border-bottom: 1px solid var(--border-light);
+  padding: 16px 0;
+}
+
+.combo-scroll {
+  display: flex;
+  gap: 16px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+  padding-bottom: 8px;
+  padding-left: 2px;
+}
+
+.combo-scroll::-webkit-scrollbar {
+  height: 4px;
+}
+
+.combo-scroll::-webkit-scrollbar-thumb {
+  background: var(--border-color);
+  border-radius: 2px;
+}
+
+.combo-card {
+  flex: 0 0 200px;
+  scroll-snap-align: start;
+  background: var(--bg-card);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  border: 1px solid var(--border-light);
+  box-shadow: var(--shadow-light);
+  transition: all 0.2s ease;
+  cursor: pointer;
+}
+
+.combo-card:hover {
+  transform: translateY(-3px);
+  box-shadow: var(--shadow-card-hover);
+  border-color: var(--color-accent);
+}
+
+.combo-img-box {
+  position: relative;
+  height: 130px;
+  overflow: hidden;
+  background: var(--bg-secondary);
+}
+
+.combo-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.3s ease;
+}
+
+.combo-card:hover .combo-img {
+  transform: scale(1.05);
+}
+
+.combo-badge {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  background: var(--color-danger);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 12px;
+  line-height: 1;
+}
+
+.combo-body {
+  padding: 12px;
+}
+
+.combo-name {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text-primary);
+  margin-bottom: 4px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.combo-desc {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin-bottom: 6px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  line-height: 1.4;
+}
+
+.combo-items {
+  font-size: 11px;
+  color: var(--text-secondary);
+  margin-bottom: 8px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.combo-footer {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.combo-price em {
+  font-size: 18px;
+  font-weight: 800;
+  font-style: normal;
+  color: var(--color-accent);
+}
+
+.combo-price s {
+  font-size: 11px;
+  color: var(--text-muted);
+  margin-left: 6px;
+}
+
+/* ===== Combo Buy Dialog ===== */
+.combo-buy-content {
+  text-align: center;
+  padding: 8px 0;
+}
+
+.combo-buy-name {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--text-primary);
+  margin-bottom: 12px;
+}
+
+.combo-buy-items {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  margin-bottom: 16px;
+}
+
+.combo-buy-tag {
+  display: inline-block;
+  padding: 4px 12px;
+  background: var(--bg-secondary);
+  border-radius: var(--radius-pill);
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.combo-buy-price {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding: 12px 16px;
+  background: var(--bg-secondary);
+  border-radius: var(--radius-md);
+}
+
+.combo-buy-label {
+  font-size: 14px;
+  color: var(--text-muted);
+}
+
+.combo-buy-price em {
+  font-size: 24px;
+  font-weight: 800;
+  font-style: normal;
+  color: var(--color-accent);
 }
 
 /* Footer */

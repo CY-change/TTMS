@@ -1,6 +1,5 @@
 <template>
   <div class="my-orders-page">
-    <NavBar />
 
     <div class="orders-container">
       <div class="page-header">
@@ -100,6 +99,14 @@
               支付
             </el-button>
             <el-button
+              v-if="canCancel(order)"
+              size="small"
+              type="warning"
+              @click="handleCancel(order)"
+            >
+              取消订单
+            </el-button>
+            <el-button
               v-if="canReschedule(order)"
               size="small"
               type="warning"
@@ -195,10 +202,9 @@
 <script setup>
 import { ref, computed, onMounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { getMyOrders, getOrderDetail, refundOrder, payOrder, rescheduleOrder as rescheduleOrderApi, getScheduleSeats, getSchedulesByMovie } from '@/api/order'
+import { getMyOrders, getOrderDetail, refundOrder, cancelOrder, payOrder, rescheduleOrder as rescheduleOrderApi, getScheduleSeats, getSchedulesByMovie } from '@/api/order'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Tickets, ArrowLeft } from '@element-plus/icons-vue'
-import NavBar from '@/components/NavBar.vue'
 
 const router = useRouter()
 
@@ -250,7 +256,7 @@ function statusLabel(status) {
     2: '已完成',
     3: '已改签',
     4: '已退票',
-    5: '已过期'
+    5: '已取消'
   }
   return map[status] !== undefined ? map[status] : (status ?? '--')
 }
@@ -275,6 +281,13 @@ function canReschedule(order) {
 }
 
 function canPay(order) {
+  const status = order.status ?? order.orderStatus
+  if (status !== 0) return false
+  const startTime = new Date(order.scheduleStartTime || order.startTime)
+  return startTime > new Date()
+}
+
+function canCancel(order) {
   const status = order.status ?? order.orderStatus
   if (status !== 0) return false
   const startTime = new Date(order.scheduleStartTime || order.startTime)
@@ -326,6 +339,22 @@ async function handleRefund(order) {
   try {
     await refundOrder(order.id)
     ElMessage.success('退票成功')
+    fetchOrders()
+  } catch (err) { /* handled */ }
+}
+
+async function handleCancel(order) {
+  try {
+    await ElMessageBox.confirm(
+      '确定要取消该订单吗？座位将立即释放供他人选择。',
+      '取消订单',
+      { confirmButtonText: '确定取消', cancelButtonText: '返回', type: 'warning' }
+    )
+  } catch { return }
+
+  try {
+    await cancelOrder(order.id)
+    ElMessage.success('订单已取消，座位已释放')
     fetchOrders()
   } catch (err) { /* handled */ }
 }

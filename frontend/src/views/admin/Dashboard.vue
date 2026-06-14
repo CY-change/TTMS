@@ -1,6 +1,5 @@
 <template>
   <div class="admin-layout">
-    <NavBar />
     <div class="admin-content">
       <div class="dashboard-page">
         <!-- Welcome -->
@@ -110,7 +109,6 @@ import { getAdminOrders } from '@/api/order'
 import { getMovieList } from '@/api/movie'
 import { getRevenueStats } from '@/api/statistics'
 import { Tickets, Money, Film, VideoCameraFilled, List, Plus, TrendCharts } from '@element-plus/icons-vue'
-import NavBar from '@/components/NavBar.vue'
 
 const router = useRouter()
 const authStore = useAuthStore()

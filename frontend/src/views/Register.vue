@@ -1,8 +1,9 @@
 <template>
   <div class="register-page">
-    <div class="register-container">
+    <div class="register-card">
+      <!-- Header -->
       <div class="card-header">
-        <router-link to="/home" class="back-home">
+        <router-link to="/home" class="back-link">
           <el-icon :size="14"><ArrowLeft /></el-icon>
           <span>返回首页</span>
         </router-link>
@@ -105,9 +106,7 @@ import { ref, reactive } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { ElMessage } from 'element-plus'
-import {
-  ArrowLeft, User, Lock, Phone, Message, EditPen
-} from '@element-plus/icons-vue'
+import { User, Lock, Phone, Message, EditPen, ArrowLeft } from '@element-plus/icons-vue'
 
 const router = useRouter()
 const authStore = useAuthStore()
@@ -195,7 +194,7 @@ async function handleRegister() {
 
 <style scoped>
 /* ============================================================
-   Register Page — Apple aesthetic, dual theme
+   Cinema Register — 影院注册页
    ============================================================ */
 .register-page {
   min-height: 100vh;
@@ -204,16 +203,28 @@ async function handleRegister() {
   justify-content: center;
   padding: 24px;
   background: var(--bg-primary);
-  transition: background 0.4s cubic-bezier(0.25, 0.1, 0.25, 1);
 }
 
-.register-container {
-  width: 620px;
+.register-card {
+  width: 640px;
   background: var(--bg-card);
   border-radius: var(--radius-xl);
   border: 1px solid var(--border-light);
   box-shadow: var(--shadow-heavy);
-  padding: 40px 48px;
+  padding: 44px 48px;
+  position: relative;
+}
+
+/* Gold accent line at top */
+.register-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 48px;
+  right: 48px;
+  height: 3px;
+  background: linear-gradient(90deg, transparent, var(--color-primary), transparent);
+  border-radius: 0 0 3px 3px;
 }
 
 /* ---- Header ---- */
@@ -222,29 +233,34 @@ async function handleRegister() {
   margin-bottom: 36px;
 }
 
-.back-home {
+.back-link {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
   color: var(--text-secondary);
   font-size: 13px;
   font-weight: 500;
   margin-bottom: 20px;
-  padding: 4px 8px;
+  padding: 4px 10px;
   border-radius: var(--radius-sm);
   transition: color 0.2s ease;
 }
 
-.back-home:hover {
+.back-link:hover {
   color: var(--color-primary);
 }
 
+.back-link .material-symbols-outlined {
+  font-size: 16px;
+}
+
 .card-header h2 {
+  font-family: 'Playfair Display', 'Noto Serif SC', serif;
   font-size: 28px;
   font-weight: 700;
   color: var(--text-primary);
   margin-bottom: 6px;
-  letter-spacing: -0.022em;
+  letter-spacing: -0.5px;
 }
 
 .card-header p {
@@ -292,7 +308,7 @@ async function handleRegister() {
 
 /* ---- Responsive ---- */
 @media (max-width: 768px) {
-  .register-container {
+  .register-card {
     width: 100%;
     padding: 28px 24px;
   }

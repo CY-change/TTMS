@@ -1,6 +1,5 @@
 <template>
   <div class="admin-layout">
-    <NavBar />
     <div class="admin-content">
       <div class="page-header">
         <h2>员工管理</h2>
@@ -83,7 +82,6 @@ import { ref, onMounted, reactive } from 'vue'
 import { getEmployeeList, addEmployee, updateEmployee, resetEmployeePassword, toggleEmployeeStatus } from '@/api/order'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus } from '@element-plus/icons-vue'
-import NavBar from '@/components/NavBar.vue'
 
 const employees = ref([])
 const loading = ref(false)

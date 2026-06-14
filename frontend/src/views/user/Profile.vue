@@ -1,6 +1,5 @@
 <template>
   <div class="profile-page">
-    <NavBar />
 
     <div class="profile-container">
       <h2 class="page-title">个人中心</h2>
@@ -25,6 +24,70 @@
             <el-descriptions-item label="邮箱">{{ authStore.user?.email || '--' }}</el-descriptions-item>
             <el-descriptions-item label="角色">{{ authStore.user?.roleName || '--' }}</el-descriptions-item>
           </el-descriptions>
+        </div>
+
+        <!-- Membership Card -->
+        <div class="info-card membership-card" v-loading="membershipLoading">
+          <div class="card-header">
+            <h3>我的会员</h3>
+          </div>
+          <div class="membership-body">
+            <template v-if="membership">
+              <div class="membership-badge" :class="{ 'is-vip': membership.levelName !== '普通用户' }">
+                <div class="badge-circle">
+                  <el-icon :size="32"><Medal /></el-icon>
+                </div>
+                <div class="badge-info">
+                  <span class="badge-level">{{ membership.levelName }}</span>
+                  <span class="badge-tag" v-if="membership.levelName !== '普通用户'">尊享会员</span>
+                </div>
+              </div>
+
+              <div class="membership-stats">
+                <div class="stat-row">
+                  <span class="stat-label">当前折扣</span>
+                  <span class="stat-value discount-value">
+                    {{ ((1 - membership.discountRate) * 100).toFixed(0) }}% off
+                  </span>
+                </div>
+                <div class="stat-row">
+                  <span class="stat-label">可用积分</span>
+                  <span class="stat-value points-value">{{ membership.points || 0 }}</span>
+                </div>
+                <div class="stat-row">
+                  <span class="stat-label">储值余额</span>
+                  <span class="stat-value balance-value">¥{{ membership.balance || 0 }}</span>
+                </div>
+                <div class="stat-row" v-if="membership.pointsRate > 1">
+                  <span class="stat-label">积分加速</span>
+                  <span class="stat-value">{{ membership.pointsRate }}x</span>
+                </div>
+              </div>
+
+              <!-- Progress to next level -->
+              <div class="level-progress" v-if="membership.nextLevelName && membership.nextLevelName !== '已是最高等级'">
+                <div class="progress-header">
+                  <span class="progress-label">距离 {{ membership.nextLevelName }}</span>
+                  <span class="progress-num">{{ membership.pointsToNext }} 积分</span>
+                </div>
+                <div class="progress-bar-wrapper">
+                  <div class="progress-bar-fill" :style="{ width: membership.progressPercent + '%' }"></div>
+                </div>
+                <span class="progress-tip">
+                  再消费 ¥{{ membership.pointsToNext }} 即可升级为 {{ membership.nextLevelName }}
+                </span>
+              </div>
+              <div class="level-progress" v-else>
+                <div class="progress-header">
+                  <span class="progress-label">🎉 已达最高会员等级</span>
+                </div>
+                <div class="progress-bar-wrapper">
+                  <div class="progress-bar-fill max" style="width:100%"></div>
+                </div>
+              </div>
+            </template>
+            <el-empty v-else-if="!membershipLoading" description="加载失败" :image-size="60" />
+          </div>
         </div>
 
         <!-- Right column -->
@@ -124,20 +187,22 @@
 </template>
 
 <script setup>
-import { ref, reactive } from 'vue'
+import { ref, reactive, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useThemeStore } from '@/stores/theme'
 import { changePassword } from '@/api/auth'
+import { getMyMembership } from '@/api/member'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { UserFilled, CircleCheckFilled, SwitchButton } from '@element-plus/icons-vue'
-import NavBar from '@/components/NavBar.vue'
+import { UserFilled, CircleCheckFilled, SwitchButton, Medal } from '@element-plus/icons-vue'
 
 const router = useRouter()
 const authStore = useAuthStore()
 const themeStore = useThemeStore()
 
 const changingPwd = ref(false)
+const membership = ref(null)
+const membershipLoading = ref(true)
 const passwordFormRef = ref(null)
 
 const passwordForm = reactive({
@@ -146,7 +211,7 @@ const passwordForm = reactive({
   confirmPassword: ''
 })
 
-const validteConfirmPwd = (_rule, value, callback) => {
+const validateConfirmPwd = (_rule, value, callback) => {
   if (value !== passwordForm.newPassword) {
     callback(new Error('两次输入的密码不一致'))
   } else {
@@ -164,7 +229,7 @@ const passwordRules = {
   ],
   confirmPassword: [
     { required: true, message: '请确认新密码', trigger: 'blur' },
-    { validator: validteConfirmPwd, trigger: 'blur' }
+    { validator: validateConfirmPwd, trigger: 'blur' }
   ]
 }
 
@@ -199,6 +264,20 @@ function handleLogout() {
     router.push('/home')
   }).catch(() => {})
 }
+
+async function fetchMembership() {
+  membershipLoading.value = true
+  try {
+    const r = await getMyMembership()
+    membership.value = r.data
+  } catch {
+    membership.value = null
+  } finally {
+    membershipLoading.value = false
+  }
+}
+
+onMounted(fetchMembership)
 </script>
 
 <style scoped>
@@ -352,6 +431,146 @@ function handleLogout() {
 .right-column {
   display: flex;
   flex-direction: column;
+}
+
+/* ===== Membership Card ===== */
+.membership-card {
+  margin-top: 0;
+}
+
+.membership-body {
+  padding: 20px;
+}
+
+.membership-badge {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 16px;
+  background: var(--bg-secondary);
+  border-radius: var(--radius-md);
+  margin-bottom: 16px;
+}
+
+.membership-badge.is-vip {
+  background: linear-gradient(135deg, #1a1a2e, #16213e);
+  border: 1px solid rgba(255, 215, 0, 0.3);
+}
+
+.badge-circle {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: var(--color-gold);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  flex-shrink: 0;
+}
+
+.badge-info {
+  display: flex;
+  flex-direction: column;
+}
+
+.badge-level {
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.membership-badge.is-vip .badge-level {
+  color: #f5c842;
+}
+
+.badge-tag {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+.membership-badge.is-vip .badge-tag {
+  color: rgba(255, 255, 255, 0.7);
+}
+
+.membership-stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.stat-row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px;
+  background: var(--bg-secondary);
+  border-radius: var(--radius-sm);
+}
+
+.stat-label {
+  font-size: 11px;
+  color: var(--text-muted);
+  text-transform: uppercase;
+}
+
+.stat-value {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.discount-value { color: var(--color-success); }
+.points-value { color: var(--color-accent); }
+.balance-value { color: var(--color-primary); }
+
+.level-progress {
+  padding: 12px 0;
+}
+
+.progress-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.progress-label {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-primary);
+}
+
+.progress-num {
+  font-size: 13px;
+  color: var(--color-accent);
+  font-weight: 600;
+}
+
+.progress-bar-wrapper {
+  height: 8px;
+  background: var(--bg-hover);
+  border-radius: 4px;
+  overflow: hidden;
+  margin-bottom: 6px;
+}
+
+.progress-bar-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--color-accent), var(--color-gold));
+  border-radius: 4px;
+  transition: width 0.6s cubic-bezier(0.25, 0.1, 0.25, 1);
+}
+
+.progress-bar-fill.max {
+  background: linear-gradient(90deg, var(--color-success), #85ce61);
+}
+
+.progress-tip {
+  font-size: 12px;
+  color: var(--text-muted);
 }
 
 @media (max-width: 768px) {

@@ -1,6 +1,5 @@
 <template>
   <div class="admin-layout">
-    <NavBar />
     <div class="admin-content">
       <div class="page-header">
         <h2>订单管理</h2>
@@ -149,7 +148,6 @@ import { getAdminOrders, assistCreateOrder, assistPayOrder, getSchedulesByMovie,
 import { getMovieList } from '@/api/movie'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus, Search, Refresh } from '@element-plus/icons-vue'
-import NavBar from '@/components/NavBar.vue'
 
 const orders = ref([])
 const loading = ref(false)
